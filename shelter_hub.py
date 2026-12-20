@@ -24,15 +24,11 @@ CATEGORY_TTL_HOURS = {
 }
 
 ALLOWED_AREAS = [
-    "茅ヶ崎駅北口",
-    "茅ヶ崎駅南口",
-    "国道1号沿い",
-    "辻堂・浜見平方面",
-    "海岸・サザン通り周辺",
-    "鉄砲道沿い",
-    "香川",
-    "芹沢",
-    "その他（市内）",
+    "自由が丘",
+    "中目黒",
+    "柿の木坂",
+    "洗足",
+    "その他（区内）",
 ]
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -89,15 +85,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <label for="areaFilter">地区:</label>
     <select id="areaFilter">
       <option value="">すべての地区</option>
-      <option value="茅ヶ崎駅北口">茅ヶ崎駅北口</option>
-      <option value="茅ヶ崎駅南口">茅ヶ崎駅南口</option>
-      <option value="国道1号沿い">国道1号沿い</option>
-      <option value="辻堂・浜見平方面">辻堂・浜見平方面</option>
-      <option value="海岸・サザン通り周辺">海岸・サザン通り周辺</option>
-      <option value="鉄砲道沿い">鉄砲道沿い</option>
-      <option value="香川">香川</option>
-      <option value="芹沢">芹沢</option>
-      <option value="その他（市内）">その他（市内）</option>
+      <option value="自由が丘">自由が丘</option>
+      <option value="中目黒">中目黒</option>
+      <option value="柿の木坂">柿の木坂</option>
+      <option value="洗足">洗足</option>
+      <option value="その他（区内）">その他（区内）</option>
     </select>
   </div>
   <div id="feed"></div>
@@ -120,15 +112,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </label>
     <label>地区
       <select name="area" required>
-        <option value="茅ヶ崎駅北口">茅ヶ崎駅北口</option>
-        <option value="茅ヶ崎駅南口">茅ヶ崎駅南口</option>
-        <option value="国道1号沿い">国道1号沿い</option>
-        <option value="辻堂・浜見平方面">辻堂・浜見平方面</option>
-        <option value="海岸・サザン通り周辺">海岸・サザン通り周辺</option>
-        <option value="鉄砲道沿い">鉄砲道沿い</option>
-        <option value="香川">香川</option>
-        <option value="芹沢">芹沢</option>
-        <option value="その他（市内）">その他（市内）</option>
+        <option value="">すべての地区</option>
+      　<option value="自由が丘">自由が丘</option>
+      　<option value="中目黒">中目黒</option>
+      　<option value="柿の木坂">柿の木坂</option>
+     　 <option value="洗足">洗足</option>
+     　 <option value="その他（区内）">その他（区内）</option>
       </select>
     </label>
     <label>場所・店舗名（20文字まで）
