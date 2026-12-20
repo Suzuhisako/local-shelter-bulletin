@@ -1,4 +1,4 @@
-# localShelter
+# Local Shelter Bulletine
 
 A zero-dependency, offline-capable local disaster bulletin board for the Meguro area. Built purely with the **Python 3 standard library** and **SQLite (WAL mode)** so it can run on a local Wi-Fi router/LAN without internet access or cloud services.
 
