@@ -1,43 +1,44 @@
-# Local Shelter Bulletine
+# localShelter
 
-A zero-dependency, offline-capable local disaster bulletin board for the Meguro area. Built purely with the **Python 3 standard library** and **SQLite (WAL mode)** so it can run on a local Wi-Fi router/LAN without internet access or cloud services.
+茅ヶ崎エリア向けの、インターネット不要・オフライン対応の地域災害メモ（ローカル掲示板）です。**Python 3 標準ライブラリ**と **SQLite（WALモード）** のみで構築されているため、クラウドサービスや外部通信に依存せず、同じWi-Fiルーター／LAN内の端末同士で情報を共有できます。
 
-## Features
-- **No external packages required:** Uses only Python 3 built-ins (`http.server`, `sqlite3`, `json`, `re`).
-- **Local Wi-Fi sharing:** Accessible from PCs and phones on the same network (`http://<local-ip>:8080`).
-- **Area & category filtering:** Filter reports by category (gas, water, store, road) and 目黒区 areas (e.g., 自由が丘, 中目黒, 洗足, etc.).
-- **Safety & PII filtering:** Blocks URLs, email addresses, `@handles`, and long digit strings (phone numbers) in notes.
-- **Auto-expiration:** Reports expire automatically based on category TTL (4–6 hours).
-- **WAL-safe snapshots:** `backup_shelter_db.py` uses SQLite's online backup API to save consistent `.db` snapshots to an SD card or USB drive while the server stays running.
+## 主な特徴
+- **追加パッケージ不要:** Python 3 の標準ライブラリ（`http.server`, `sqlite3`, `json`, `re`）のみで動作します。
+- **ローカルWi-Fi共有:** 同じネットワーク上のPCやスマートフォンから `http://<local-ip>:8080` でアクセスできます。
+- **カテゴリ・地区フィルター:** カテゴリ（ガソリン／給水／店舗・食料／道路状況）と茅ヶ崎市内の地区（茅ヶ崎駅北口、香川、芹沢 など）で投稿を絞り込めます。
+- **安全性・個人情報（PII）フィルター:** メモ欄に含まれるURL、メールアドレス、`@アカウント名`、電話番号などの長い数字列を自動でブロックします。
+- **自動期限切れ:** カテゴリごとの有効期限（4〜6時間）が過ぎた投稿は自動的に削除されます。
+- **WAL対応の安全なバックアップ:** `backup_shelter_db.py` は SQLite のオンラインバックアップAPIを使用しているため、サーバーを起動したままSDカードやUSBメモリへ整合性のある `.db` スナップショットを保存できます。
 
-## Quick Start
+## クイックスタート
 
-1. **Start the server**
+1. **サーバーを起動する**
    ```powershell
    python .\shelter_hub.py
+   ```
+   ホストPCではコンソールに表示される `http://localhost:8080` を、同じWi-Fiに接続したスマートフォンでは `http://<local-ip>:8080` をブラウザで開いてください。（※初回起動時に Windows ファイアウォールの確認が出た場合は「プライベートネットワーク」で許可してください。）
 
-2. **Open the printed http://localhost:8080 URL on the host PC, or http://<local-ip>:8080 on phones connected to the same Wi-Fi. (Allow Python on Private networks if Windows Firewall prompts.)**
+2. **データベースをバックアップする（別のターミナルで実行）**
+   `G:\` の部分を実際のSDカードまたはUSBメモリのドライブ文字に置き換えて実行します。
+   ```powershell
+   python .\backup_shelter_db.py G:\
+   ```
+   スナップショットは `<ドライブ>:\shelterHub_backups\shelter_board_YYYYMMDD_HHMMSS.db` に保存されます。
 
-3. **Back up the database (in a second terminal)**
-Replace G:\ with your SD card or USB drive letter:
-  ```PowerShell
-  python .\backup_shelter_db.py G:\
+## ファイル構成
+- `shelter_hub.py` — HTTPサーバー、SQLite管理、バリデーション、モバイル対応Web UI
+- `backup_shelter_db.py` — SDカード／USBメモリ用の安全なSQLiteバックアップスクリプト
+- `shelter_board.db` — 実行時に自動生成されるデータベース（`.gitignore` によりGit管理外）
 
-### Snapshots are saved to <drive>:\shelterHub_backups\shelter_board_YYYYMMDD_HHMMSS.db.
-
-
-## Files
-- `shelter_hub.py` — HTTP server, SQLite storage, validation, and mobile web UI.
-- `backup_shelter_db.py` — Consistent SQLite backup script for SD cards / USB drives.
-- `shelter_board.db` — Created automatically at runtime (excluded from Git via `.gitignore`).
-
-## Restore from Backup
-1. Stop `shelter_hub.py` if it is currently running (`Ctrl + C`).
-2. Copy the chosen snapshot (e.g., `shelter_board_20261220_161933.db`) from your SD card or USB drive's `shelterHub_backups\` folder into the `localShelter` folder.
-3. Rename the copied file to `shelter_board.db` (replacing the old one, and deleting any old `shelter_board.db-wal` / `shelter_board.db-shm` files if present).
-4. Start the server again:
+## バックアップからの復元
+1. `shelter_hub.py` が起動している場合は停止します（`Ctrl + C`）。
+2. SDカードまたはUSBメモリの `shelterHub_backups\` フォルダから、復元したいスナップショット（例：`shelter_board_20261220_161933.db`）を `localShelter` フォルダにコピーします。
+3. コピーしたファイル名を `shelter_board.db` に変更します（既存の `shelter_board.db` を上書きし、古い `shelter_board.db-wal` や `shelter_board.db-shm` が残っている場合は削除してください）。
+4. サーバーを再起動します。
    ```powershell
    python .\shelter_hub.py
+   ```
+   復元したスナップショットがそのまま読み込まれ、新しい投稿が入るとWALファイルも自動で再生成されます。
 
-## Notes
-- Do **not** commit `shelter_board.db`, `-wal`, or `-shm` files to GitHub.
+## 注意事項
+- `shelter_board.db` および `-wal` / `-shm` ファイルは GitHub にコミット・アップロードしないでください。
