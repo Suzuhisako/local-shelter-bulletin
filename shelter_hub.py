@@ -7,9 +7,47 @@ import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+import threading
+from collections import defaultdict, deque
 
 DB_PATH = os.environ.get("SHELTER_DB_PATH", "shelter_board.db")
 PORT = int(os.environ.get("PORT", "8080"))
+
+MAX_BODY_BYTES = 4096          # 4 KB cap for POST bodies
+RATE_LIMIT_WINDOW_SEC = 60     # Rolling window in seconds
+RATE_LIMIT_MAX_POSTS = 6       # Max posts per IP within the window
+
+_rate_lock = threading.Lock()
+_post_history = defaultdict(deque)
+
+
+def _client_ip(handler) -> str:
+    # For local LAN use, trust the socket peer IP rather than spoofable headers.
+    return handler.client_address[0]
+
+
+def _is_rate_limited(ip: str) -> tuple[bool, int]:
+    now = time.monotonic()
+    cutoff = now - RATE_LIMIT_WINDOW_SEC
+    with _rate_lock:
+        bucket = _post_history[ip]
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= RATE_LIMIT_MAX_POSTS:
+            retry_after = max(1, int(bucket[0] + RATE_LIMIT_WINDOW_SEC - now) + 1)
+            return True, retry_after
+        bucket.append(now)
+        return False, 0
+
+def _send_json_error(handler, status: int, message: str, retry_after: int | None = None) -> None:
+    payload = json.dumps({"error": message}).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(payload)))
+    if retry_after is not None:
+        handler.send_header("Retry-After", str(retry_after))
+    handler.end_headers()
+    handler.wfile.write(payload)
 
 URL_PATTERN = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 EMAIL_PATTERN = re.compile(r"[A-Z0-9._%+-]+[@＠][A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
@@ -30,6 +68,7 @@ ALLOWED_AREAS = [
     "洗足",
     "その他（区内）",
 ]
+
 
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ja">
@@ -330,10 +369,29 @@ class ShelterHandler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "Not found"})
 
     def do_POST(self):
+        raw_length = self.headers.get("Content-Length")
+        if raw_length is None:
+            _send_json_error(self, 411, "Content-Length required")
+            return
+
+        try:
+            content_length = int(raw_length)
+        except ValueError:
+            _send_json_error(self, 400, "Invalid Content-Length")
+            return
+
+        if content_length < 0 or content_length > MAX_BODY_BYTES:
+            _send_json_error(self, 413, "Payload too large (4 KB max)")
+            return
+
         parsed = urlparse(self.path)
         if parsed.path == "/api/reports":
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length).decode("utf-8", errors="replace")
+            limited, retry_after = _is_rate_limited(_client_ip(self))
+            if limited:
+                _send_json_error(self, 429, "Too many posts; please wait", retry_after=retry_after)
+                return
+
+            raw = self.rfile.read(content_length).decode("utf-8", errors="replace")
             try:
                 payload = json.loads(raw)
             except json.JSONDecodeError:
@@ -381,7 +439,6 @@ class ShelterHandler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
 
         self.send_json(404, {"error": "Not found"})
-
 
 if __name__ == "__main__":
     init_db()
