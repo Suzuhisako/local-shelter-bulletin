@@ -47,5 +47,24 @@
 - **保存先の例（Windows の SD カード）:** `G:\shelterHub_backups`（ご利用の環境に合わせて存在するパスやドライブ文字に変更してください）。
 - **読み取り専用での検証:** バックアップファイルの中身確認や `PRAGMA integrity_check` を実行する際は、SQLite の URI 読み取り専用モード（`file:<path>?mode=ro`）で開いてください。これにより、リムーバブルメディア上でのファイルロックや WAL/SHM サイドカーファイルの生成を防げます。
 
+## トラブルシューティング
+
+### バックアップ先ドライブ（例: `G:\shelterHub_backups`）が見つからない
+- SD カードや外付けドライブが接続・マウントされているか確認してください。
+- ご利用の環境でドライブ文字が異なる場合（または macOS / Linux の場合）は、`backup_shelter_db.py` 内の保存先パスを存在するディレクトリに書き換えてから再実行してください。
+
+### SQLite のロックファイル（`-wal` / `-shm`）や「database is locked」が出る
+- `shelter_board.db` と一緒に生成される `shelter_board.db-wal` / `shelter_board.db-shm` は、稼働中の SQLite が使用する一時ファイルです。アプリ（`shelter_hub.py`）の起動中は**手動で削除せず**そのままにしてください（`.gitignore` により Git には含まれません）。
+- バックアップファイル（`G:\shelterHub_backups\shelter_board_*.db` など）の中身を確認したり `PRAGMA integrity_check` を実行したりする際は、余計なロックやサイドカーファイルを作らないよう、必ず読み取り専用モード（`file:<path>?mode=ro`）で開いてください。
+
+### ポート `8080` にアクセスできない / `http://localhost:8080/` が開かない
+- PowerShell でリスナーと応答を確認してください。
+  ```powershell
+  Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue |
+      Select-Object LocalAddress, LocalPort, State, OwningProcess
+
+  Invoke-WebRequest -Uri "[http://127.0.0.1:8080/](http://127.0.0.1:8080/)" -UseBasicParsing -TimeoutSec 5 |
+      Select-Object StatusCode, StatusDescription
+
 ## 注意事項
 - `shelter_board.db` および `-wal` / `-shm` ファイルは GitHub にコミット・アップロードしないでください。
